@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendário de Prazos | SuporteADV</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0d0d0d; color: #e0e0e0; padding: 24px 16px; }
+  .container { max-width: 750px; margin: 0 auto; }
+
+  .header { text-align: center; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid #222; }
+  h1 { font-size: 1.5rem; color: #008080; margin-bottom: 6px; }
+  .subtitle { font-size: 0.88rem; color: #888; line-height: 1.5; }
+  .brand { font-size: 0.78rem; margin-top: 8px; color: #555; }
+  .brand span.s { color: #8B00FF; font-weight: 700; }
+  .brand span.a { color: #008080; font-weight: 700; }
+
+  .card { background: #111; border-radius: 10px; border: 1px solid #222; border-left: 3px solid #8B00FF; padding: 20px 22px; margin-bottom: 14px; transition: border-left-color 0.2s; }
+  .card:hover { border-left-color: #008080; }
+  .card-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #008080; font-weight: 700; margin-bottom: 16px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+  .field.full { grid-column: 1 / -1; }
+
+  .field label { display: block; font-size: 0.78rem; color: #888; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .field input, .field select {
+    width: 100%; padding: 9px 11px; border: 1.5px solid #333; border-radius: 6px;
+    font-size: 0.95rem; color: #fff; background: #1a1a1a; transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: #008080; box-shadow: 0 0 0 2px rgba(0,128,128,0.2); }
+  .field select option { background: #1a1a1a; }
+
+  /* Prazos pré-definidos */
+  .prazos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .prazo-check {
+    display: flex; align-items: center; gap: 8px;
+    background: #1a1a1a; border: 1.5px solid #333; border-radius: 6px;
+    padding: 8px 10px; cursor: pointer; transition: all 0.18s;
+  }
+  .prazo-check:hover { border-color: #008080; }
+  .prazo-check input[type="checkbox"] { accent-color: #008080; width: 15px; height: 15px; cursor: pointer; }
+  .prazo-check span { font-size: 0.82rem; color: #bbb; }
+  .prazo-check.marcado { border-color: #008080; background: #0a1a1a; }
+
+  button.calcular {
+    background: #008080; color: #fff; border: none; padding: 10px 26px;
+    border-radius: 6px; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.07em;
+    cursor: pointer; transition: background 0.18s, box-shadow 0.18s; text-transform: uppercase;
+  }
+  button.calcular:hover { background: #006666; box-shadow: 0 0 10px rgba(0,128,128,0.4); }
+  button.limpar {
+    background: transparent; color: #555; border: 1.5px solid #333; padding: 10px 20px;
+    border-radius: 6px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    transition: all 0.18s; text-transform: uppercase; letter-spacing: 0.07em; margin-left: 10px;
+  }
+  button.limpar:hover { border-color: #555; color: #888; }
+
+  /* Resultado */
+  .resultado { margin-top: 14px; display: none; }
+  .resultado.visible { display: block; }
+  .resultado-titulo { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #008080; font-weight: 700; margin-bottom: 14px; }
+
+  /* Cards de prazo */
+  .prazos-lista { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .prazo-card {
+    background: #111; border-radius: 8px; border: 1px solid #222;
+    padding: 14px 16px; display: flex; align-items: center; gap: 14px;
+    transition: border-color 0.2s;
+  }
+  .prazo-card:hover { border-color: #333; }
+  .prazo-card.urgente { border-left: 3px solid #ff4444; }
+  .prazo-card.atencao { border-left: 3px solid #ffaa00; }
+  .prazo-card.ok { border-left: 3px solid #00ff00; }
+  .prazo-card.vencido { border-left: 3px solid #555; opacity: 0.6; }
+
+  .prazo-badge {
+    min-width: 52px; height: 52px; border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; text-align: center;
+  }
+  .prazo-badge.urgente { background: #2a0a0a; color: #ff4444; }
+  .prazo-badge.atencao { background: #2a1a0a; color: #ffaa00; }
+  .prazo-badge.ok { background: #0a1a0a; color: #00ff00; }
+  .prazo-badge.vencido { background: #1a1a1a; color: #555; }
+  .prazo-badge .dias-num { font-size: 1.3rem; line-height: 1; }
+  .prazo-badge .dias-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .prazo-info { flex: 1; }
+  .prazo-nome { font-size: 0.95rem; font-weight: 700; color: #ddd; margin-bottom: 2px; }
+  .prazo-data { font-size: 0.82rem; color: #666; }
+  .prazo-data span { color: #008080; font-weight: 700; margin-left: 6px; }
+  .prazo-tipo { font-size: 0.72rem; color: #555; margin-top: 2px; }
+
+  .tag {
+    font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .tag.urgente { background: #2a0a0a; color: #ff4444; }
+  .tag.atencao { background: #2a1a0a; color: #ffaa00; }
+  .tag.ok { background: #0a1a0a; color: #00ff00; }
+  .tag.vencido { background: #1a1a1a; color: #555; }
+
+  /* Calendário */
+  .cal-section { margin-top: 16px; }
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav-btn {
+    background: #1a1a1a; border: 1.5px solid #333; color: #888; padding: 6px 14px;
+    border-radius: 6px; cursor: pointer; font-size: 0.82rem; transition: all 0.18s;
+  }
+  .cal-nav-btn:hover { border-color: #008080; color: #008080; }
+  .cal-mes-titulo { font-size: 1rem; font-weight: 700; color: #008080; }
+
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-header { font-size: 0.68rem; color: #555; text-align: center; padding: 4px 0; text-transform: uppercase; }
+  .cal-dia {
+    font-size: 0.78rem; text-align: center; padding: 8px 4px; border-radius: 6px;
+    color: #555; background: #111; min-height: 36px; position: relative; cursor: default;
+  }
+  .cal-dia.util { color: #aaa; }
+  .cal-dia.hoje { border: 1.5px solid #8B00FF; color: #ccc; }
+  .cal-dia.feriado { color: #ffaa00; background: #1a150a; }
+  .cal-dia.weekend { color: #333; }
+  .cal-dia.fora { color: #222; }
+  .cal-dia.tem-prazo { cursor: pointer; }
+  .cal-dia.tem-prazo:hover { border-color: #444; }
+
+  .cal-dot {
+    width: 6px; height: 6px; border-radius: 50%; margin: 1px auto 0;
+    display: block;
+  }
+  .cal-dots { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; margin-top: 2px; }
+
+  .legenda { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+  .leg-item { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: #666; }
+  .leg-cor { width: 10px; height: 10px; border-radius: 50%; }
+
+  .divider { border: none; border-top: 1px solid #222; margin: 16px 0; }
+
+  .erro { background: #1a0a0a; border: 1px solid #4a1a1a; border-radius: 8px; padding: 14px 16px; color: #ff6666; font-size: 0.88rem; margin-top: 14px; display: none; }
+  .erro.visible { display: block; }
+  .aviso { font-size: 0.72rem; color: #444; margin-top: 12px; line-height: 1.5; }
+
+  .vazio { text-align: center; color: #444; font-size: 0.88rem; padding: 20px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>Calendário de Prazos</h1>
+    <p class="subtitle">Informe a data de intimação e veja todos os prazos processuais automaticamente calculados.</p>
+    <p class="brand"><span class="s">suporte</span><span class="a">ADV</span>.br — Ferramentas para Advogados</p>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Dados da Intimação</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Data de intimação</label>
+        <input type="date" id="dataIntimacao">
+      </div>
+      <div class="field">
+        <label>Tipo de prazo</label>
+        <select id="tipoPrazo">
+          <option value="uteis">Dias úteis</option>
+          <option value="corridos">Dias corridos</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label>Processo / Referência (opcional)</label>
+        <input type="text" id="processo" placeholder="Ex: Processo nº 0001234-56.2024.8.05.0001">
+      </div>
+    </div>
+
+    <div class="card-label" style="margin-bottom:12px">Selecione os Prazos</div>
+    <div class="prazos-grid" id="prazos-grid">
+      <!-- gerado pelo JS -->
+    </div>
+
+    <button class="calcular" onclick="calcular()">GERAR CALENDÁRIO</button>
+    <button class="limpar" onclick="limpar()">LIMPAR</button>
+  </div>
+
+  <div class="erro" id="erro"></div>
+
+  <div class="resultado" id="resultado">
+    <div class="resultado-titulo" id="res-titulo">Prazos da Intimação</div>
+
+    <div class="prazos-lista" id="prazos-lista"></div>
+
+    <div class="divider"></div>
+
+    <div class="cal-section">
+      <div class="resultado-titulo">Calendário</div>
+      <div class="cal-nav">
+        <button class="cal-nav-btn" onclick="navMes(-1)">← Anterior</button>
+        <div class="cal-mes-titulo" id="cal-titulo">—</div>
+        <button class="cal-nav-btn" onclick="navMes(1)">Próximo →</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div class="legenda">
+        <div class="leg-item"><div class="leg-cor" style="background:#ff4444"></div> Urgente (≤5 dias)</div>
+        <div class="leg-item"><div class="leg-cor" style="background:#ffaa00"></div> Atenção (≤10 dias)</div>
+        <div class="leg-item"><div class="leg-cor" style="background:#00ff00"></div> No prazo</div>
+        <div class="leg-item"><div class="leg-cor" style="background:#555"></div> Vencido</div>
+        <div class="leg-item"><div class="leg-cor" style="border:1.5px solid #8B00FF;background:transparent"></div> Hoje</div>
+      </div>
+    </div>
+
+    <p class="aviso">⚠️ Prazos calculados em dias úteis excluem feriados nacionais. Feriados estaduais/municipais e recesso forense não são considerados. Confirme sempre no sistema processual.</p>
+  </div>
+
+</div>
+
+<script>
+// Prazos pré-definidos
+const prazosDisponiveis = [
+  { dias: 5,   nome: 'Embargos de Declaração', tipo: 'Recurso — CPC art. 1.023' },
+  { dias: 10,  nome: 'Agravo Interno', tipo: 'Recurso — CPC art. 1.021' },
+  { dias: 15,  nome: 'Contestação / Resposta', tipo: 'Defesa — CPC art. 335' },
+  { dias: 15,  nome: 'Apelação', tipo: 'Recurso — CPC art. 1.003' },
+  { dias: 15,  nome: 'Recurso Ordinário', tipo: 'Recurso — CPC art. 1.028' },
+  { dias: 15,  nome: 'Manifestação / Petição', tipo: 'Geral' },
+  { dias: 30,  nome: 'Recurso Especial / Extraordinário', tipo: 'Recurso — CPC art. 1.003' },
+  { dias: 30,  nome: 'Cumprimento de Diligência', tipo: 'Geral' },
+  { dias: 60,  nome: 'Impugnação ao Cumprimento', tipo: 'Execução — CPC art. 525' },
+  { dias: 60,  nome: 'Embargos à Execução', tipo: 'Execução — CPC art. 915' },
+  { dias: 90,  nome: 'Ação Rescisória', tipo: 'Ação — CPC art. 975' },
+  { dias: 120, nome: 'Prazo Personalizado', tipo: 'custom' },
+];
+
+// Feriados
+const feriadosFixos = [
+  '01-01','21-04','01-05','07-09','12-10','02-11','15-11','20-11','25-12'
+];
+
+function pascoa(ano) {
+  const a=ano%19,b=Math.floor(ano/100),c=ano%100,d=Math.floor(b/4),e=b%4,
+    f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,
+    i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+    mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1;
+  return new Date(ano,mes-1,dia);
+}
+
+function isFeriado(d) {
+  const dd=String(d.getDate()).padStart(2,'0'), mm=String(d.getMonth()+1).padStart(2,'0');
+  if (feriadosFixos.includes(`${dd}-${mm}`)) return true;
+  const p=pascoa(d.getFullYear());
+  const add=(x,n)=>{const r=new Date(x);r.setDate(r.getDate()+n);return r;};
+  const moveis=[add(p,-48),add(p,-47),add(p,-2),p,add(p,60)];
+  return moveis.some(m=>m.getDate()===d.getDate()&&m.getMonth()===d.getMonth()&&m.getFullYear()===d.getFullYear());
+}
+
+function isUtil(d) {
+  const dow=d.getDay();
+  return dow!==0 && dow!==6 && !isFeriado(d);
+}
+
+function adicionarDias(base, qtd, tipo) {
+  let d = new Date(base); d.setDate(d.getDate()+1);
+  if (tipo==='uteis') { while(!isUtil(d)) d.setDate(d.getDate()+1); }
+  let cont=0;
+  while(cont<qtd) {
+    if (tipo==='uteis') {
+      if (isFeriado(d)||d.getDay()===0||d.getDay()===6) { d.setDate(d.getDate()+1); continue; }
+    }
+    cont++;
+    if (cont<qtd) d.setDate(d.getDate()+1);
+  }
+  if (tipo==='uteis') { while(!isUtil(d)) d.setDate(d.getDate()+1); }
+  return d;
+}
+
+function fmtData(d) {
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+
+function diaSem(d) {
+  return d.toLocaleDateString('pt-BR',{weekday:'long'});
+}
+
+// Estado
+let prazosSelecionados = new Set([0,1,2,3,5]); // índices padrão
+let prazosCalculados = [];
+let calMesAtual = new Date();
+
+// Gera checkboxes
+function gerarCheckboxes() {
+  const grid = document.getElementById('prazos-grid');
+  grid.innerHTML = '';
+  prazosDisponiveis.forEach((p, i) => {
+    const label = document.createElement('label');
+    label.className = 'prazo-check' + (prazosSelecionados.has(i) ? ' marcado' : '');
+    label.innerHTML = `<input type="checkbox" ${prazosSelecionados.has(i)?'checked':''} onchange="togglePrazo(${i}, this)">
+      <span>${p.dias} dias — ${p.nome}</span>`;
+    grid.appendChild(label);
+  });
+}
+
+function togglePrazo(i, el) {
+  if (el.checked) prazosSelecionados.add(i);
+  else prazosSelecionados.delete(i);
+  el.closest('.prazo-check').classList.toggle('marcado', el.checked);
+}
+
+function showErro(msg) {
+  document.getElementById('erro').textContent=msg;
+  document.getElementById('erro').classList.add('visible');
+  document.getElementById('resultado').classList.remove('visible');
+}
+function hideErro() { document.getElementById('erro').classList.remove('visible'); }
+
+function statusPrazo(venc) {
+  const hoje=new Date(); hoje.setHours(12,0,0,0);
+  const diff=Math.ceil((venc-hoje)/86400000);
+  if (diff<0) return 'vencido';
+  if (diff<=5) return 'urgente';
+  if (diff<=10) return 'atencao';
+  return 'ok';
+}
+
+function diasRestantes(venc) {
+  const hoje=new Date(); hoje.setHours(12,0,0,0);
+  return Math.ceil((venc-hoje)/86400000);
+}
+
+function calcular() {
+  hideErro();
+  const dataStr = document.getElementById('dataIntimacao').value;
+  if (!dataStr) return showErro('Informe a data de intimação.');
+  if (prazosSelecionados.size===0) return showErro('Selecione pelo menos um prazo.');
+
+  const tipo = document.getElementById('tipoPrazo').value;
+  const processo = document.getElementById('processo').value;
+  const base = new Date(dataStr+'T12:00:00');
+
+  prazosCalculados = [];
+  prazosSelecionados.forEach(i => {
+    const p = prazosDisponiveis[i];
+    const venc = adicionarDias(new Date(base), p.dias, tipo);
+    prazosCalculados.push({ ...p, vencimento: venc });
+  });
+
+  // Ordena por data
+  prazosCalculados.sort((a,b)=>a.vencimento-b.vencimento);
+
+  // Título
+  document.getElementById('res-titulo').textContent =
+    'Prazos' + (processo ? ` — ${processo}` : '') + ` (intimação: ${fmtData(base)})`;
+
+  // Cards
+  const lista = document.getElementById('prazos-lista');
+  lista.innerHTML = '';
+  if (prazosCalculados.length===0) {
+    lista.innerHTML = '<div class="vazio">Nenhum prazo selecionado.</div>';
+  } else {
+    prazosCalculados.forEach(p => {
+      const st = statusPrazo(p.vencimento);
+      const dr = diasRestantes(p.vencimento);
+      const drLabel = dr<0 ? `${Math.abs(dr)}d atrás` : dr===0 ? 'Hoje!' : `${dr}d restantes`;
+      const div = document.createElement('div');
+      div.className = `prazo-card ${st}`;
+      div.innerHTML = `
+        <div class="prazo-badge ${st}">
+          <span class="dias-num">${p.dias}</span>
+          <span class="dias-label">dias</span>
+        </div>
+        <div class="prazo-info">
+          <div class="prazo-nome">${p.nome} <span class="tag ${st}">${drLabel}</span></div>
+          <div class="prazo-data">Vencimento: <span>${fmtData(p.vencimento)}</span> — ${diaSem(p.vencimento).charAt(0).toUpperCase()+diaSem(p.vencimento).slice(1)}</div>
+          <div class="prazo-tipo">${p.tipo}</div>
+        </div>`;
+      lista.appendChild(div);
+    });
+  }
+
+  // Mês do calendário = mês do primeiro prazo futuro ou mês da intimação
+  const hoje = new Date(); hoje.setHours(12,0,0,0);
+  const futuro = prazosCalculados.find(p=>p.vencimento>=hoje);
+  calMesAtual = futuro ? new Date(futuro.vencimento.getFullYear(), futuro.vencimento.getMonth(), 1)
+                       : new Date(base.getFullYear(), base.getMonth(), 1);
+
+  renderCalendario();
+  document.getElementById('resultado').classList.add('visible');
+}
+
+function renderCalendario() {
+  const ano = calMesAtual.getFullYear();
+  const mes = calMesAtual.getMonth();
+  const nomeMes = calMesAtual.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  document.getElementById('cal-titulo').textContent = nomeMes.charAt(0).toUpperCase()+nomeMes.slice(1);
+
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  const dias = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  dias.forEach(d=>{
+    const h=document.createElement('div');
+    h.className='cal-header'; h.textContent=d; grid.appendChild(h);
+  });
+
+  const primDia = new Date(ano,mes,1).getDay();
+  for(let i=0;i<primDia;i++){
+    const v=document.createElement('div'); v.className='cal-dia fora'; grid.appendChild(v);
+  }
+
+  const hoje = new Date(); hoje.setHours(12,0,0,0);
+  const totalDias = new Date(ano,mes+1,0).getDate();
+
+  for(let dia=1;dia<=totalDias;dia++){
+    const d=new Date(ano,mes,dia,12);
+    const dow=d.getDay();
+    const fer=isFeriado(d);
+    const isHoje=d.toDateString()===hoje.toDateString();
+
+    const prazosNoDia = prazosCalculados.filter(p=>
+      p.vencimento.getDate()===dia &&
+      p.vencimento.getMonth()===mes &&
+      p.vencimento.getFullYear()===ano
+    );
+
+    let cls='cal-dia';
+    if(fer) cls+=' feriado';
+    else if(dow===0||dow===6) cls+=' weekend';
+    else cls+=' util';
+    if(isHoje) cls+=' hoje';
+    if(prazosNoDia.length>0) cls+=' tem-prazo';
+
+    const div=document.createElement('div');
+    div.className=cls;
+    div.innerHTML=`<div>${dia}</div>`;
+
+    if(prazosNoDia.length>0){
+      const dots=document.createElement('div');
+      dots.className='cal-dots';
+      prazosNoDia.forEach(p=>{
+        const st=statusPrazo(p.vencimento);
+        const cor={urgente:'#ff4444',atencao:'#ffaa00',ok:'#00ff00',vencido:'#555'}[st];
+        dots.innerHTML+=`<span class="cal-dot" style="background:${cor}" title="${p.nome}"></span>`;
+      });
+      div.appendChild(dots);
+      div.title=prazosNoDia.map(p=>p.nome).join('\n');
+    }
+
+    grid.appendChild(div);
+  }
+}
+
+function navMes(dir) {
+  calMesAtual.setMonth(calMesAtual.getMonth()+dir);
+  renderCalendario();
+}
+
+function limpar() {
+  document.getElementById('dataIntimacao').value='';
+  document.getElementById('processo').value='';
+  prazosCalculados=[];
+  document.getElementById('resultado').classList.remove('visible');
+  hideErro();
+}
+
+// Init
+document.getElementById('dataIntimacao').value = new Date().toISOString().split('T')[0];
+gerarCheckboxes();
+
+document.addEventListener('keydown',function(e){
+  if(e.key==='Enter'){
+    const f=document.activeElement;
+    if(f&&(f.tagName==='INPUT'||f.tagName==='SELECT')) calcular();
+  }
+});
+</script>
+</body>
+</html>
